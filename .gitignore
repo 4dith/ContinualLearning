@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+
+# Continual Learning artifacts
+processed_data/
+checkpoints/
+*.csv
+
+# OS
+.DS_Store
+Thumbs.db
