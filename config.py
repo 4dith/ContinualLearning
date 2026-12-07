@@ -32,7 +32,7 @@ class Config:
     seed: int = 42
     model_name: str = "bert-base-uncased"
     bottleneck: int = 64
-    max_len: int = 128
+    max_len: int = 512
     batch_size: int = 32
     epochs: int = 1
     lr: float = 1e-4
