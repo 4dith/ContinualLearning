@@ -1,4 +1,5 @@
 """Baseline registry. To add a method: write a function and decorate it with @register("name")."""
+import torch
 from torch.optim import AdamW
 from torch.nn import CrossEntropyLoss
 from avalanche.training.supervised import Naive, EWC, SynapticIntelligence, JointTraining
@@ -35,7 +36,13 @@ def joint(model, cfg, **kw):
 
 
 def build_strategy(cfg, model, evaluator, device):
-    optimizer = AdamW(model.trainable_parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+    base_model = model.module if isinstance(model, torch.nn.DataParallel) else model
+
+    optimizer = AdamW(
+        base_model.trainable_parameters(),
+        lr=cfg.lr,
+        weight_decay=cfg.weight_decay
+    )
     return REGISTRY[cfg.method](
         model=model, cfg=cfg, optimizer=optimizer, criterion=CrossEntropyLoss(),
         train_mb_size=cfg.batch_size, eval_mb_size=cfg.batch_size * 2,

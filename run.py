@@ -31,6 +31,13 @@ def main():
 
     bench = build_benchmark(cfg)
     model = AdapterBert(cfg.model_name, NUM_CLASSES, cfg.bottleneck)
+
+    if torch.cuda.device_count() > 1:
+        print(f"Using {torch.cuda.device_count()} GPUs")
+        model = model.to("cuda:0")
+        model = torch.nn.DataParallel(model)
+    else:
+        print("Using one GPU")
     evaluator = EvaluationPlugin(
         accuracy_metrics(experience=True, stream=True),
         forgetting_metrics(experience=True, stream=True),
