@@ -1,0 +1,4 @@
+avalanche-lib>=0.6
+torch
+transformers
+datasets

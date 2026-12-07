@@ -1,137 +1,48 @@
+"""All settings in one place. Override the main ones from the command line (see run.py)."""
+from dataclasses import dataclass
 
-from pathlib import Path
+# HF dataset id, text fields (concatenated), label column, label offset in the
+# shared 33-class space. Yelp and Amazon share the same 5 sentiment labels (4-8),
+# which is why the benchmark has 4 + 5 + 14 + 10 = 33 classes (Zhang et al. 2015,
+# as used by MbPA / LAMOL). Verify the HF ids below if a download fails.
+TASKS = {
+    "ag_news": dict(path="fancyzhx/ag_news",   fields=["text"], label="label", offset=0),
+    "yelp":    dict(path="Yelp/yelp_review_full", fields=["text"], label="label", offset=4),
+    "amazon":  dict(path="SetFit/amazon_reviews_multi_en", fields=["text"], label="label", offset=4),
+    "dbpedia": dict(path="fancyzhx/dbpedia_14", fields=["title", "content"], label="label", offset=9),
+    "yahoo":   dict(path="community-datasets/yahoo_answers_topics",
+                    fields=["question_title", "question_content", "best_answer"], label="topic", offset=23),
+}
+NUM_CLASSES = 33
 
-# ==================================================
-# Project Directories
-# ==================================================
-
-PROJECT_DIR = Path(__file__).resolve().parent
-
-# Local processed data directory.
-OUTPUT_DIR = PROJECT_DIR / "processed_data"
-
-
-# ==================================================
-# Environment Detection and Storage Paths
-# ==================================================
-
-KAGGLE_DATA_DIR = Path(
-    "/kaggle/input/datasets/adithyavenkatesh/"
-    "safm-code-files/processed_data"
-)
-
-KAGGLE_WORKING_DIR = Path("/kaggle/working")
-
-try:
-    if not KAGGLE_DATA_DIR.is_dir() or not KAGGLE_WORKING_DIR.is_dir():
-        raise FileNotFoundError
-
-    IS_KAGGLE = True
-    DATA_DIR = KAGGLE_DATA_DIR
-    RESULTS_DIR = KAGGLE_WORKING_DIR / "safm_results"
-
-except FileNotFoundError:
-    IS_KAGGLE = False
-    DATA_DIR = OUTPUT_DIR
-    RESULTS_DIR = PROJECT_DIR / "safm_results"
+# The four standard task orders from the benchmark (written from memory: double-check).
+ORDERS = {
+    1: ["yelp", "ag_news", "dbpedia", "amazon", "yahoo"],
+    2: ["dbpedia", "yahoo", "ag_news", "amazon", "yelp"],
+    3: ["yelp", "yahoo", "amazon", "dbpedia", "ag_news"],
+    4: ["ag_news", "yelp", "amazon", "yahoo", "dbpedia"],
+}
 
 
-# Output subdirectories.
-CHECKPOINT_DIR = RESULTS_DIR / "checkpoints"
-HISTORY_DIR = RESULTS_DIR / "histories"
-HEAD_DIR = RESULTS_DIR / "task_heads"
+@dataclass
+class Config:
+    method: str = "naive"          # naive | ewc | si | joint  (see strategies.py)
+    order: int = 1
+    dev: bool = False              # small development subsets
+    seed: int = 42
+    model_name: str = "bert-base-uncased"
+    bottleneck: int = 64
+    max_len: int = 128
+    batch_size: int = 32
+    epochs: int = 1
+    lr: float = 1e-4
+    weight_decay: float = 0.01
+    ewc_lambda: float = 1000.0
+    si_lambda: float = 1.0
+    data_cache: str = "./data_cache"
+    out_dir: str = "./results"
 
-# Legacy/single-task checkpoint path.
-CHECKPOINT_PATH = CHECKPOINT_DIR / "imdb_baseline_best.pt"
-
-# Create writable output directories.
-CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
-HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-HEAD_DIR.mkdir(parents=True, exist_ok=True)
-
-
-# ==================================================
-# Model Configuration
-# ==================================================
-
-MODEL_NAME = "bert-base-uncased"
-
-BOTTLENECK_DIM = 64
-NUM_LABELS = 2
-
-
-# ==================================================
-# Dataset Configuration
-# ==================================================
-
-TRAIN_SIZE = 5000
-VAL_SIZE = 750
-TEST_SIZE = 750
-
-MAX_LENGTH = 384
-
-TASKS = [
-    "imdb",
-    "sst2",
-    "yelp",
-    "amazon",
-    "rotten_tomatoes"
-]
-
-
-# ==================================================
-# General Training Configuration
-# ==================================================
-
-BATCH_SIZE = 16
-
-LEARNING_RATE = 1e-4
-WEIGHT_DECAY = 0.01
-
-ITA_LEARNING_RATE = 1e-2
-
-GRADIENT_CLIP_NORM = 1.0
-
-SEED = 42
-
-
-# ==================================================
-# Baseline Training Configuration
-# ==================================================
-
-MAX_EPOCHS = 20
-PATIENCE = 3
-MIN_DELTA = 0.001
-
-# Initial SI settings. These are exposed here for easy adjustment.
-SI_LAMBDA = 1.0
-SI_XI = 5e-8
-
-
-# ==================================================
-# SAFM Training Configuration
-# ==================================================
-
-# Keep SAFM-specific warmup, search, and tuning settings here
-# when we finalize the SAFM implementation.
-
-WARMUP_EPOCHS = 1
-SEARCH_EPOCHS = 3
-ENTROPY_WEIGHT = 0.01
-
-EMPTY_LOGIT = 0.11
-OLD_LOGIT = 0.08
-NEW_LOGIT = -0.08
-
-
-# ==================================================
-# Environment Information
-# ==================================================
-
-print("=" * 50)
-print("Environment:", "Kaggle" if IS_KAGGLE else "Local")
-print("Data directory:", DATA_DIR)
-print("Results directory:", RESULTS_DIR)
-print("Checkpoint directory:", CHECKPOINT_DIR)
-print("History directory:", HISTORY_DIR)
-print("=" * 50)
+    @property
+    def n_train(self): return 2000 if self.dev else 115_000
+    @property
+    def n_test(self): return 500 if self.dev else 7_600
